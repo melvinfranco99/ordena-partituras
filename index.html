@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ordena Partituras</title>
+  <meta name="description" content="Junta en un solo PDF, y en el orden del concierto, solo las particellas que tú tocas.">
+  <meta name="theme-color" content="#1f2a44">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/images/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/images/icon-192.png">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar parpadeo.
+    (function () {
+      var t = localStorage.getItem("tema");
+      if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/images/icon.svg" alt="" class="brand-icon" width="36" height="36">
+      <div>
+        <h1>Ordena Partituras</h1>
+        <p class="tagline">Solo lo que tú tocas, en el orden del concierto.</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="btn-ajustes" class="btn btn-ghost" aria-haspopup="dialog">
+        <span aria-hidden="true">⚙</span> <span class="label">Ajustes IA</span>
+      </button>
+      <button type="button" id="btn-tema" class="btn btn-ghost btn-icon" aria-label="Cambiar a modo oscuro" title="Cambiar modo claro / oscuro">
+        <span class="icon-sun" aria-hidden="true">☀</span>
+        <span class="icon-moon" aria-hidden="true">☾</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="aviso-ia" class="banner" hidden>
+    Sin clave de la API de Claude la app funciona en <strong>modo básico</strong>: solo reconoce partituras con texto
+    (no escaneadas) o cuyo nombre de archivo diga la obra y el instrumento.
+    <button type="button" class="btn btn-link" data-abrir-ajustes>Añadir clave</button>
+  </div>
+
+  <main class="steps">
+    <!-- PASO 1 -->
+    <section class="card step" id="paso-programa">
+      <h2><span class="step-num">1</span> El programa</h2>
+      <p class="hint">Escribe las obras en el orden del concierto y lo que tocas en cada una. Como te salga: la IA lo entiende.</p>
+      <label class="field">
+        <span>Nombre del concierto <small>(opcional, sale en la portada)</small></span>
+        <input type="text" id="titulo-concierto" placeholder="Concierto de Año Nuevo 2027">
+      </label>
+      <label class="field">
+        <span>Obras y lo que tocas</span>
+        <textarea id="programa" rows="7" spellcheck="false" placeholder="1. El Danubio Azul - timbales&#10;2. Marcha Radetzky - caja&#10;3. Bolero de Ravel - caja, platos&#10;4. Carmen (Obertura) - platos"></textarea>
+      </label>
+    </section>
+
+    <!-- PASO 2 -->
+    <section class="card step" id="paso-archivos">
+      <h2><span class="step-num">2</span> Las partituras</h2>
+      <p class="hint">Sube todos los PDF (o fotos) que tengas: obras completas con todas las particellas, sueltas, desordenadas… da igual.</p>
+      <label id="dropzone" class="dropzone" tabindex="0">
+        <input type="file" id="input-archivos" accept="application/pdf,image/jpeg,image/png" multiple hidden>
+        <span class="dropzone-icon" aria-hidden="true">♫</span>
+        <span class="dropzone-text"><strong>Arrastra aquí los archivos</strong> o pulsa para elegirlos</span>
+        <span class="dropzone-sub">PDF, JPG o PNG · no salen de tu dispositivo salvo para la IA</span>
+      </label>
+      <ul id="lista-archivos" class="file-list"></ul>
+      <div class="actions">
+        <button type="button" id="btn-analizar" class="btn btn-primary btn-lg" disabled>Analizar partituras</button>
+        <span id="modo-analisis" class="muted"></span>
+      </div>
+      <div id="progreso" class="progress" hidden>
+        <div class="progress-bar"><div class="progress-fill" id="progreso-barra"></div></div>
+        <p class="progress-text" id="progreso-texto">Preparando…</p>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+
+    <!-- PASO 3 -->
+    <section class="card step" id="paso-revision" hidden>
+      <h2><span class="step-num">3</span> Revisa lo que ha encontrado</h2>
+      <p class="hint">Quita las páginas que sobren con la ✕ y añade las que falten con «+ Añadir páginas». Puedes cambiar el orden con las flechas.</p>
+      <div id="resumen" class="summary"></div>
+      <ol id="lista-obras" class="piece-list"></ol>
+    </section>
+
+    <!-- PASO 4 -->
+    <section class="card step" id="paso-generar" hidden>
+      <h2><span class="step-num">4</span> Tu PDF</h2>
+      <div class="options">
+        <label class="check"><input type="checkbox" id="opt-portada" checked> Portada con índice</label>
+        <label class="check"><input type="checkbox" id="opt-cabecera" checked> Escribir «nº · obra» arriba de cada página</label>
+        <label class="check"><input type="checkbox" id="opt-separador"> Hoja separadora entre obras</label>
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-generar" class="btn btn-primary btn-lg">Descargar PDF ordenado</button>
+        <span id="info-generar" class="muted"></span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Todo se procesa en tu navegador. Con IA, solo se envían a Claude (Anthropic) recortes de la cabecera de cada página.
+      Instálala en el móvil desde el menú del navegador: «Añadir a pantalla de inicio».</p>
+  </footer>
+
+  <!-- Plantillas -->
+  <template id="tpl-archivo">
+    <li class="file-item">
+      <span class="file-icon" aria-hidden="true">📄</span>
+      <span class="file-name"></span>
+      <span class="file-meta muted"></span>
+      <button type="button" class="btn btn-icon btn-ghost file-remove" aria-label="Quitar archivo">✕</button>
+    </li>
+  </template>
+
+  <template id="tpl-obra">
+    <li class="piece">
+      <div class="piece-head">
+        <span class="piece-num"></span>
+        <div class="piece-title">
+          <h3 class="piece-name"></h3>
+          <p class="piece-instruments"></p>
+        </div>
+        <span class="badge"></span>
+        <div class="piece-move">
+          <button type="button" class="btn btn-icon btn-ghost mover-arriba" aria-label="Subir">↑</button>
+          <button type="button" class="btn btn-icon btn-ghost mover-abajo" aria-label="Bajar">↓</button>
+        </div>
+      </div>
+      <div class="thumbs"></div>
+      <button type="button" class="btn btn-secondary btn-sm btn-anadir">+ Añadir páginas</button>
+    </li>
+  </template>
+
+  <template id="tpl-miniatura">
+    <figure class="thumb">
+      <img alt="">
+      <figcaption></figcaption>
+      <button type="button" class="thumb-remove" aria-label="Quitar página">✕</button>
+    </figure>
+  </template>
+
+  <!-- Diálogo: ajustes de IA -->
+  <dialog id="dlg-ajustes" class="dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Ajustes de IA</h2>
+      <p class="hint">La app usa Claude para leer las partituras escaneadas y entender el programa. Necesitas una clave de la API de Anthropic
+        (se crea en <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>; el uso se paga aparte, unos céntimos por concierto).</p>
+      <label class="field">
+        <span>Clave de la API</span>
+        <input type="password" id="api-key" autocomplete="off" placeholder="sk-ant-…">
+      </label>
+      <label class="field">
+        <span>Modelo</span>
+        <select id="modelo">
+          <option value="claude-opus-5-5">Claude Opus 5.5 (el más preciso)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (equilibrado)</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 (el más barato)</option>
+        </select>
+      </label>
+      <p class="hint small">La clave se guarda solo en este navegador. No uses esta app en un ordenador compartido con tu clave puesta.</p>
+      <div class="dialog-actions">
+        <button type="button" id="btn-borrar-clave" class="btn btn-ghost">Borrar clave</button>
+        <button value="cancel" class="btn btn-secondary">Cancelar</button>
+        <button value="ok" id="btn-guardar-ajustes" class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: elegir páginas -->
+  <dialog id="dlg-paginas" class="dialog dialog-wide">
+    <form method="dialog" class="dialog-body">
+      <h2>Añadir páginas a <span id="dlg-paginas-obra"></span></h2>
+      <label class="field field-inline">
+        <span>Archivo</span>
+        <select id="dlg-paginas-archivo"></select>
+      </label>
+      <div id="dlg-paginas-grid" class="page-grid"></div>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn btn-secondary">Cancelar</button>
+        <button value="ok" class="btn btn-primary">Añadir seleccionadas</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

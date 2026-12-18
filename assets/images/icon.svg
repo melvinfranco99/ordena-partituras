@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>Ordena Partituras</title>
+  <rect width="128" height="128" fill="#192943"/>
+  <g fill="#efcb80">
+    <path d="M60 75h8v20l19 9H41l19-9z"/>
+    <rect x="22" y="72" width="84" height="7" rx="3.5"/>
+    <path d="M29 34Q45 27 61 35V68Q44 61 29 67ZM99 34Q83 27 67 35V68Q84 61 99 67Z"/>
+  </g>
+  <path fill="none" stroke="#192943" stroke-width="4" stroke-linecap="round" d="M37 42q8-2 16 0M37 51q8-2 16 0M75 42q8-2 16 0M75 51q8-2 16 0"/>
+</svg>
